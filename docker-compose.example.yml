@@ -1,0 +1,69 @@
+# docker-compose.example.yml — full-stack example: v6pool (rotating IPv6
+# egress) + opencode-zen-proxy. Copy to docker-compose.yml to use:
+#   cp docker-compose.example.yml docker-compose.yml
+#
+# Deployment options for v6pool:
+#
+#   Option A (recommended): run v6pool as a host systemd service via the
+#   official installer (https://github.com/akashdeep000/v6pool):
+#     git clone https://github.com/akashdeep000/v6pool.git && cd v6pool
+#     sudo ./install.sh    # writes /etc/v6pool/config.yaml + systemd unit;
+#                          # auto-detects interface + /64 and picks the mode
+#   The minimal docker-compose.yml (proxy only) then works as-is, pointing
+#   UPSTREAM_PROXY at 127.0.0.1:3128.
+#
+#   Option B: run the whole stack with this file (v6pool service below).
+#
+# Requirements: network_mode: host + cap_add: NET_ADMIN are required for
+# claim mode (source addresses added with `ip addr add`); stats stay on
+# 127.0.0.1. Stop any v6pool already bound to 3128/1080 first.
+services:
+  v6pool:
+    image: ghcr.io/akashdeep000/v6pool:latest
+    container_name: v6pool
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    environment:
+      V6POOL_USER: change-me
+      V6POOL_PASS: change-me
+      # Pool: auto_pool is the zero-config default — the /64 is derived from
+      # the default-route interface's live address, so it tracks DHCPv6/SLAAC
+      # prefix changes. Unset it and pick ONE of the alternatives instead:
+      V6POOL_AUTO_POOL: "true"
+      # V6POOL_POOL_PREFIX: "2001:db8:1:2::"
+      # V6POOL_POOL_BITS: "64"
+      # V6POOL_POOL_HOSTS: '2001:db8:1:2::10 2001:db8:1:2::11'
+      # V6POOL_SOURCE_IFACE: eth0
+      # V6POOL_FIXED_SOURCE: 2001:db8:1:2::10
+      V6POOL_STATS_TOKEN: change-me
+      # V6POOL_CLAIM_IFACE: eth0
+      # V6POOL_HTTP_PORT: "3128"
+      # V6POOL_SOCKS_PORT: "1080"
+      # V6POOL_STATS_PORT: "9090"          # stats/metrics port (on 127.0.0.1;
+      #                                    # or override the full bind addr with
+      #                                    # V6POOL_STATS_LISTEN)
+      # V6POOL_DISABLE_HTTP: "true"        # don't start the HTTP proxy
+      # V6POOL_DISABLE_SOCKS5: "true"      # don't start the SOCKS5 proxy
+      # V6POOL_DISABLE_STATS: "true"       # don't start the stats server
+
+  opencode-zen-proxy:
+    build: .
+    image: opencode-zen-proxy:latest
+    container_name: opencode-zen-proxy
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - v6pool
+    environment:
+      HOST: "127.0.0.1"
+      PORT: "8787"
+      # Plain user = fresh IPv6 per request (rotation); USER-session-<id> pins
+      # a per-session IP. Must match V6POOL_USER/V6POOL_PASS above.
+      UPSTREAM_PROXY: "http://change-me:change-me@127.0.0.1:3128"
+      # PROXY_STICKY: "1"
+      # PROXY_TOKEN: "change-me"
+      # ALIAS_MODELS: '{"gpt-5-free":"big-pickle"}'
+      # OPENCODE_ZEN_URL: "https://opencode.ai/zen/v1"
+      # CORS_ORIGINS: "*"

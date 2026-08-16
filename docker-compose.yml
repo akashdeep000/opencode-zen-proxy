@@ -1,0 +1,24 @@
+# opencode-zen-proxy: OpenAI-compatible proxy for opencode's free Zen models
+# with rotating-IPv6 egress via v6pool so per-IP quotas never bind.
+#
+# network_mode: host is required so the proxy can reach v6pool's forward
+# proxy on the host's 127.0.0.1:3128 and see real client IPs (session
+# stickiness is keyed per client IP).
+services:
+  opencode-zen-proxy:
+    build: .
+    image: opencode-zen-proxy:latest
+    container_name: opencode-zen-proxy
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOST: "127.0.0.1"
+      PORT: "8787"
+      # v6pool forward proxy; plain user = fresh IPv6 per request (rotation).
+      # Use PROXY_STICKY=1 to pin a per-client egress IP instead.
+      UPSTREAM_PROXY: "http://akash:1314@127.0.0.1:3128"
+      # PROXY_STICKY: "1"
+      # PROXY_TOKEN: "change-me"
+      # ALIAS_MODELS: '{"gpt-5-free":"big-pickle"}'
+      # OPENCODE_ZEN_URL: "https://opencode.ai/zen/v1"
+      # CORS_ORIGINS: "*"
