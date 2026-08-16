@@ -22,7 +22,7 @@ const (
 	effortOrderStr  = "max,high,medium,low,min"
 	defaultModel    = "big-pickle"
 	defaultSmall    = "deepseek-v4-flash-free"
-	providerKeysDef = "opencode-zen-local,opencode-zen-cloud"
+	providerKeysDef = "opencode-zen-proxy"
 )
 
 func runGenConfig(args []string) error {
@@ -93,7 +93,8 @@ func runGenConfig(args []string) error {
 			key = strings.TrimSpace(key)
 			p, _ := cfgProviders[key].(map[string]any)
 			if p == nil {
-				continue
+				p = defaultProvider(key)
+				cfgProviders[key] = p
 			}
 			models, _ := p["models"].(map[string]any)
 			if models == nil {
@@ -148,13 +149,26 @@ type modelRec struct {
 func providerModel(entries []modelRec, def string) string {
 	for _, e := range entries {
 		if e.id == def {
-			return "opencode-zen-local/" + def
+			return "opencode-zen-proxy/" + def
 		}
 	}
 	if len(entries) > 0 {
-		return "opencode-zen-local/" + entries[0].id
+		return "opencode-zen-proxy/" + entries[0].id
 	}
-	return "opencode-zen-local/" + def
+	return "opencode-zen-proxy/" + def
+}
+
+// defaultProvider returns the skeleton for a missing zen provider key so
+// gen-config works on a config that has no provider entries yet.
+func defaultProvider(key string) map[string]any {
+	return map[string]any{
+		"name": "OpenCode Zen (Proxy)",
+		"npm":  "@ai-sdk/openai-compatible",
+		"options": map[string]any{
+			"apiKey":  "zen",
+			"baseURL": "http://127.0.0.1:8787/v1",
+		},
+	}
 }
 
 // paidByFamily mirrors the mjs: from models.dev's opencode catalog, per

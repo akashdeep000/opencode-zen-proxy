@@ -69,3 +69,17 @@ func TestStripJSONC(t *testing.T) {
 		t.Logf("stripped length %d (orig %d)", got, len(in))
 	}
 }
+
+func TestDefaultProvider(t *testing.T) {
+	got := defaultProvider("opencode-zen-proxy")
+	if got["name"] != "OpenCode Zen (Proxy)" {
+		t.Errorf("name = %v", got["name"])
+	}
+	opts := got["options"].(map[string]any)
+	if opts["baseURL"] != "http://127.0.0.1:8787/v1" {
+		t.Errorf("baseURL = %v", opts["baseURL"])
+	}
+	if got["npm"] != "@ai-sdk/openai-compatible" || opts["apiKey"] != "zen" {
+		t.Errorf("skeleton incomplete: %v", got)
+	}
+}

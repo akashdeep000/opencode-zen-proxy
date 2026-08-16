@@ -105,7 +105,7 @@ Writes the opencode `provider` entries into your `opencode.json`:
 
 - `-models-url` defaults to `http://127.0.0.1:8787/v1/models` (proxy's
   verified limits); `-cache` points at the 24h models.dev cache.
-- Adds `opencode-zen-local` / `opencode-zen-cloud` providers with
+- Adds the `opencode-zen-proxy` provider with
   context/input/output limits, effort variants (`:high/:max/:low` etc.)
   and paid-model fallback for output limits.
 - Backs up the original to `<config>.bak` before writing; JSONC comments
