@@ -188,8 +188,34 @@ func chatHandler(cfg *config, reg *zen.Registry, client *upstream.Client, stats 
 		stats.record(r, "", res.StatusCode, time.Since(start), resolved)
 		w.Header().Set("Content-Type", firstNonEmpty(res.Header.Get("content-type"), "application/json"))
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Accel-Buffering", "no")
 		w.WriteHeader(res.StatusCode)
-		io.Copy(w, res.Body) // SSE passthrough: body streams as it arrives
+		copyStream(w, res.Body) // SSE passthrough: per-chunk flush, no 4KB buffering
+	}
+}
+
+// copyStream relays src to dst, flushing after every read so SSE events
+// (one token per event upstream) reach the client as they arrive instead of
+// piling up in net/http's internal 4KB response buffer.
+func copyStream(dst http.ResponseWriter, src io.Reader) error {
+	flusher, _ := dst.(http.Flusher)
+	buf := make([]byte, 32<<10)
+	for {
+		n, err := src.Read(buf)
+		if n > 0 {
+			if _, werr := dst.Write(buf[:n]); werr != nil {
+				return werr
+			}
+			if flusher != nil {
+				flusher.Flush()
+			}
+		}
+		if err != nil {
+			if err == io.EOF {
+				return nil
+			}
+			return err
+		}
 	}
 }
 

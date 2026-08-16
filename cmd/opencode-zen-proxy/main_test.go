@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,38 @@ import (
 	"github.com/akashdeep000/opencode-zen-proxy/internal/upstream"
 	"github.com/akashdeep000/opencode-zen-proxy/internal/zen"
 )
+
+type countingWriter struct {
+	writes  int
+	flushes int
+}
+
+func (c *countingWriter) Header() http.Header { return http.Header{} }
+func (c *countingWriter) Write(p []byte) (int, error) {
+	c.writes++
+	return len(p), nil
+}
+func (c *countingWriter) WriteHeader(int)   {}
+func (c *countingWriter) Flush()            { c.flushes++ }
+func (c *countingWriter) FlushError() error { c.Flush(); return nil }
+
+func TestCopyStreamFlushesPerChunk(t *testing.T) {
+	dst := &countingWriter{}
+	src := io.MultiReader(
+		strings.NewReader("data: token one\n\n"),
+		strings.NewReader("data: token two\n\n"),
+		strings.NewReader("data: token three\n\n"),
+	)
+	if err := copyStream(dst, src); err != nil {
+		t.Fatalf("copyStream: %v", err)
+	}
+	if dst.flushes != 3 {
+		t.Errorf("flushes = %d, want 3 (one per chunk: no 4KB buffering)", dst.flushes)
+	}
+	if dst.writes != 3 {
+		t.Errorf("writes = %d, want 3", dst.writes)
+	}
+}
 
 type fakeZen struct {
 	server *httptest.Server
